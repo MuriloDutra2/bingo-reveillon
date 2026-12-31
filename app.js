@@ -17,11 +17,38 @@
   let wakeLock = null;
 
   /* ---------- voz ---------- */
+  // Vozes "Natural" (Edge) e "Google" (Chrome) soam bem melhor que as antigas do sistema.
+  function score(v) {
+    return (/natural|neural/i.test(v.name) ? 8 : 0) + (/premium|enhanced|aprimorad/i.test(v.name) ? 4 : 0) +
+      (/google|online/i.test(v.name) ? 2 : 0) + (/br/i.test(v.lang) ? 16 : 0);
+  }
+
+  function voices() {
+    if (!window.speechSynthesis) return [];
+    return speechSynthesis.getVoices().filter((v) => /^pt/i.test(v.lang)).sort((a, b) => score(b) - score(a));
+  }
+
+  function currentVoice() {
+    const list = voices();
+    return list.find((v) => v.name === state.voiceName) || list[0] || null;
+  }
+
+  // A lista de vozes chega depois que a página abre.
+  function fillVoices() {
+    const list = voices();
+    const select = $('voiceSelect');
+    select.replaceChildren(...list.map((v) => new Option(v.name.replace(/^Microsoft /, ''), v.name)));
+    if (list.length) select.value = currentVoice().name;
+    $('voicePicker').hidden = list.length < 2;
+  }
+
   function speak(text) {
     if (!state.voice || !window.speechSynthesis) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'pt-BR';
+    const chosen = currentVoice();
+    if (chosen) u.voice = chosen;
+    u.lang = chosen ? chosen.lang : 'pt-BR';
     u.rate = state.host ? 1.15 : 0.95;
     u.pitch = state.host ? 1.1 : 1;
     speechSynthesis.speak(u);
@@ -146,6 +173,12 @@
     save();
     render();
   };
+  $('voiceSelect').onchange = (e) => {
+    state.voiceName = e.target.value;
+    save();
+    speak('Letra N, número 33.');
+  };
+  if (window.speechSynthesis) speechSynthesis.onvoiceschanged = fillVoices;
   $('hostBtn').onclick = () => { state.host = !state.host; save(); render(); };
   $('seconds').oninput = (e) => {
     state.seconds = Number(e.target.value);
@@ -286,6 +319,7 @@
   }
 
   buildBoard();
+  fillVoices();
   render();
   tick();
   setInterval(tick, 1000);

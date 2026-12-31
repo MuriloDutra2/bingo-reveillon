@@ -96,6 +96,9 @@ button:disabled { opacity: .4; cursor: default; }
 .cell.on { background: var(--c); border-color: var(--c); color: var(--night); }
 .cell.last { outline: 3px solid #fff; box-shadow: 0 0 18px var(--c); }
 .tools { margin-top: 16px; }
+.picker { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: 12px; color: var(--muted); }
+.picker[hidden] { display: none; }
+.picker select { font: inherit; min-width: 0; max-width: 100%; padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--night); color: var(--text); }
 
 @media (max-width: 560px) {
   .cells { grid-template-columns: repeat(5, minmax(0, 1fr)); }
