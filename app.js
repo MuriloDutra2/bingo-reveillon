@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const KEY = 'bingo-reveillon';
 
-  const state = { min: 1, max: 75, drawn: [], voice: true, seconds: 8 };
+  const state = { min: 1, max: 75, drawn: [], voice: true, host: true, seconds: 8 };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (saved && B.validRange(saved.min, saved.max) && Array.isArray(saved.drawn)) Object.assign(state, saved);
@@ -22,13 +22,26 @@
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'pt-BR';
-    u.rate = 0.95;
+    u.rate = state.host ? 1.15 : 0.95;
+    u.pitch = state.host ? 1.1 : 1;
     speechSynthesis.speak(u);
+  }
+
+  const BORDOES = [
+    'Ô loco, meu!', 'Olha a fera aí!', 'Quem sabe faz ao vivo!', 'Essa é pra você!',
+    'Haja coração!', 'Se liga na bolinha!', 'É brincadeira, bicho!', 'Segura essa, galera!',
+  ];
+  let lastPhrase = -1;
+  function phrase() {
+    let i;
+    do { i = Math.floor(Math.random() * BORDOES.length); } while (i === lastPhrase);
+    lastPhrase = i;
+    return BORDOES[i];
   }
 
   function announce(n) {
     const digits = n > 9 ? ` Repetindo: ${String(n).split('').join(', ')}.` : '';
-    speak(`Letra ${B.letterOf(n, state.min, state.max)}, número ${n}.${digits}`);
+    speak(`${state.host ? phrase() + ' ' : ''}Letra ${B.letterOf(n, state.min, state.max)}, número ${n}.${digits}`);
   }
 
   /* ---------- tela ---------- */
@@ -79,6 +92,8 @@
     $('undoBtn').disabled = last === null;
     $('voiceBtn').textContent = state.voice ? '🔊 Voz ligada' : '🔇 Voz desligada';
     $('voiceBtn').setAttribute('aria-pressed', state.voice);
+    $('hostBtn').textContent = state.host ? '🎤 Apresentador: sim' : '🎤 Apresentador: não';
+    $('hostBtn').setAttribute('aria-pressed', state.host);
     $('seconds').value = state.seconds;
     $('secondsOut').textContent = state.seconds;
   }
@@ -131,6 +146,7 @@
     save();
     render();
   };
+  $('hostBtn').onclick = () => { state.host = !state.host; save(); render(); };
   $('seconds').oninput = (e) => {
     state.seconds = Number(e.target.value);
     if (timer) schedule();
@@ -166,7 +182,7 @@
     } else {
       out.className = 'win';
       out.textContent = `🎉 Todos os ${hits.length} números saíram!`;
-      speak('Bingo! Parabéns!');
+      speak(state.host ? 'Ô loco, meu! Bingo! Parabéns, fera!' : 'Bingo! Parabéns!');
       celebrate($('checkDialog'));
     }
   }

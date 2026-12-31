@@ -7,7 +7,7 @@ Sorteador de bingo para jogar com os amigos: um aparelho (celular, PC ou TV) sor
 ## O que faz
 
 - Sorteia de 1 a 75 sem repetir (o intervalo pode ser mudado em **⚙ Números**)
-- Fala cada número em português
+- Fala cada número em português, com um modo apresentador de auditório (voz do próprio aparelho)
 - Sorteio manual (botão ou barra de espaço) ou automático, de 3 a 20 segundos
 - Confere os números de quem gritou BINGO
 - Contagem para a meia-noite e fogos
