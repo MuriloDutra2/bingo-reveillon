@@ -7,6 +7,7 @@
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (saved && B.validRange(saved.min, saved.max) && Array.isArray(saved.drawn)) Object.assign(state, saved);
+    state.seconds = Math.max(5, state.seconds);
   } catch (e) { /* sem armazenamento: começa do zero */ }
 
   function save() {
@@ -30,16 +31,17 @@
 
   function currentVoice() {
     const list = voices();
-    return list.find((v) => v.name === state.voiceName) || list[0] || null;
+    return list.find((v) => v.name === state.voiceName) || list[0] || null; // reserva
   }
 
   // A lista de vozes chega depois que a página abre.
   function fillVoices() {
     const list = voices();
     const select = $('voiceSelect');
-    select.replaceChildren(...list.map((v) => new Option(v.name.replace(/^Microsoft /, ''), v.name)));
-    if (list.length) select.value = currentVoice().name;
-    $('voicePicker').hidden = list.length < 2;
+    select.replaceChildren(new Option('Gravada (TTSMaker)', 'rec'),
+      ...list.map((v) => new Option(v.name.replace(/^Microsoft /, ''), v.name)));
+    select.value = useRecorded() || !list.length ? 'rec' : currentVoice().name;
+    $('voicePicker').hidden = false;
   }
 
   function speak(text) {
@@ -59,16 +61,48 @@
     'Haja coração!', 'Se liga na bolinha!', 'É brincadeira, bicho!', 'Segura essa, galera!',
   ];
   let lastPhrase = -1;
-  function phrase() {
+  function phraseIndex() {
     let i;
     do { i = Math.floor(Math.random() * BORDOES.length); } while (i === lastPhrase);
     lastPhrase = i;
-    return BORDOES[i];
+    return i;
+  }
+
+  // Gravações da pasta audios/. A voz do aparelho fica de reserva.
+  const player = new Audio();
+  let queue = [];
+  const useRecorded = () => !state.voiceName || state.voiceName === 'rec';
+
+  function stopSound() {
+    queue = [];
+    player.pause();
+    if (window.speechSynthesis) speechSynthesis.cancel();
+  }
+
+  function playNext(text) {
+    const clip = queue.shift();
+    if (!clip) return;
+    player.src = `audios/${clip}.mp3`;
+    player.onended = () => playNext(text);
+    player.play().catch((e) => { if (e.name !== 'AbortError') speak(text); });
+  }
+
+  function say(clips, text) {
+    if (!state.voice) return;
+    stopSound();
+    if (!clips || !useRecorded()) return speak(text);
+    queue = [...clips];
+    playNext(text);
   }
 
   function announce(n) {
     const digits = n > 9 ? ` Repetindo: ${String(n).split('').join(', ')}.` : '';
-    speak(`${state.host ? phrase() + ' ' : ''}Letra ${B.letterOf(n, state.min, state.max)}, número ${n}.${digits}`);
+    const letter = B.letterOf(n, state.min, state.max);
+    const i = state.host ? phraseIndex() : -1;
+    const text = `${i < 0 ? '' : BORDOES[i] + ' '}Letra ${letter}, número ${n}.${digits}`;
+    // As gravações foram feitas para as colunas de 1 a 75.
+    const recorded = n >= 1 && n <= 75 && letter === B.letterOf(n, 1, 75);
+    say(recorded ? [...(i < 0 ? [] : [`bordao-${i + 1}`]), n] : null, text);
   }
 
   /* ---------- tela ---------- */
@@ -169,14 +203,14 @@
   $('undoBtn').onclick = () => { stopAuto(); state.drawn.pop(); save(); render(); };
   $('voiceBtn').onclick = () => {
     state.voice = !state.voice;
-    if (!state.voice && window.speechSynthesis) speechSynthesis.cancel();
+    if (!state.voice) stopSound();
     save();
     render();
   };
   $('voiceSelect').onchange = (e) => {
     state.voiceName = e.target.value;
     save();
-    speak('Letra N, número 33.');
+    say([33], 'Letra N, número 33.');
   };
   if (window.speechSynthesis) speechSynthesis.onvoiceschanged = fillVoices;
   $('hostBtn').onclick = () => { state.host = !state.host; save(); render(); };
@@ -215,7 +249,7 @@
     } else {
       out.className = 'win';
       out.textContent = `🎉 Todos os ${hits.length} números saíram!`;
-      speak(state.host ? 'Ô loco, meu! Bingo! Parabéns, fera!' : 'Bingo! Parabéns!');
+      say(['bingo'], 'Bingo! Parabéns, fera!');
       celebrate($('checkDialog'));
     }
   }
@@ -306,7 +340,7 @@
     const el = $('countdown');
     if (now.getMonth() === 0 && now.getDate() === 1) {
       el.textContent = `🎆 Feliz ${now.getFullYear()}! 🎆`;
-      if (wasCounting) { celebrate(document.querySelector('dialog[open]')); speak('Feliz ano novo!'); }
+      if (wasCounting) { celebrate(document.querySelector('dialog[open]')); say(['ano-novo'], 'Feliz ano novo!'); }
       wasCounting = false;
       return;
     }
